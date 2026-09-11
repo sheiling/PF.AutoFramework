@@ -9,7 +9,7 @@ PF.AutoFramework 核心业务服务实现层，包含 8 个服务的具体实现
 | `ParamService` | `IParamService` | 参数持久化读写 |
 | `HardwareManagerService` | `IHardwareManagerService` | 硬件生命周期管理 |
 | `AlarmService` | `IAlarmService` | 报警触发与持久化 |
-| `LogService` | `ILogService` | 结构化日志 |
+| `LogService` | `ILogService` | 结构化日志（实现位于独立 `PF.Logging` 项目） |
 | `ProductionDataService` | `IProductionDataService` | 生产数据记录 |
 | `UserService` | `IUserService` | 用户认证与权限 |
 | `StationSyncService` | `IStationSyncService` | 跨工站信号量 |
@@ -95,6 +95,27 @@ _log.Info("初始化完成");
 _log.Warning("传感器信号异常");
 _log.Error("轴运动超时", ex);
 ```
+
+日志实现已从 `PF.Services` 提取到独立的 `PF.Logging` 程序集。需要使用 DI
+时仍可调用 `containerRegistry.AddLogging()`；独立工具、Windows 服务或测试宿主
+无需创建容器，直接显式初始化即可：
+
+```csharp
+using PF.Services.Logging;
+
+var log = LoggingBootstrap.Initialize();
+log.Info("工具启动完成", "System");
+```
+
+也可以传入自定义配置：
+
+```csharp
+var config = LogConfiguration.LoadOrDefault(LogConfiguration.GetDefaultFilePath());
+var log = LoggingBootstrap.Initialize(config);
+```
+
+`Initialize` 在进程内复用同一个日志实例，应用退出时调用
+`await log.DisposeAsync()` 完成队列排空。
 
 ## StationSyncService
 
