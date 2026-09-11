@@ -4,6 +4,7 @@ using log4net.Core;
 using log4net.Layout;
 using log4net.Repository.Hierarchy;
 
+using PF.Core.Constants;
 using PF.Core.Entities.Configuration;
 using PF.Core.Entities.Logging;
 using PF.Core.Enums;
@@ -109,9 +110,10 @@ namespace PF.Services.Logging
 
         #region 构造函数
         /// <summary>
-        /// LogService 服务。优先从本地 log_config.json 加载配置，文件不存在时使用默认配置。
+        /// LogService 服务。宿主已初始化项目配置时读取 log_config.json，
+        /// 独立宿主未初始化时使用当前目录下的默认 Logs 配置。
         /// </summary>
-        public LogService() : this(LogConfiguration.LoadOrDefault(LogConfiguration.GetDefaultFilePath())) { }
+        public LogService() : this(LoadDefaultConfiguration()) { }
 
         /// <summary>
         /// LogService 服务
@@ -124,7 +126,9 @@ namespace PF.Services.Logging
             EnsureBaseDirectory();
 
 
-            _log4netLogger = _categoryLoggers.ContainsKey("System") ? _categoryLoggers["System"] : LogManager.GetLogger("System");
+            _log4netLogger = _categoryLoggers.ContainsKey("System")
+                ? _categoryLoggers["System"]
+                : LogManager.GetLogger("System");
             // 初始化log4net
             InitializeLog4Net();
 
@@ -369,7 +373,7 @@ namespace PF.Services.Logging
                 _log4netConfigured = false;
                 InitializeLog4Net();
             }
-            _configuration.Save(LogConfiguration.GetDefaultFilePath());
+            SaveConfiguration();
         }
 
         /// <summary>
@@ -443,7 +447,7 @@ namespace PF.Services.Logging
                 _log4netConfigured = false;
                 InitializeLog4Net();
             }
-            _configuration.Save(LogConfiguration.GetDefaultFilePath());
+            SaveConfiguration();
         }
 
         /// <summary>
@@ -457,7 +461,7 @@ namespace PF.Services.Logging
                 _log4netConfigured = false;
                 InitializeLog4Net();
             }
-            _configuration.Save(LogConfiguration.GetDefaultFilePath());
+            SaveConfiguration();
         }
 
         /// <summary>
@@ -466,6 +470,19 @@ namespace PF.Services.Logging
         public List<string> GetAllCategories()
         {
             return _configuration.Categories.Keys.ToList();
+        }
+
+        private static LogConfiguration LoadDefaultConfiguration()
+        {
+            return ConstGlobalParam.IsInitialized
+                ? LogConfiguration.LoadOrDefault(LogConfiguration.GetDefaultFilePath())
+                : new LogConfiguration().ConfigureDefaultCategories();
+        }
+
+        private void SaveConfiguration()
+        {
+            if (ConstGlobalParam.IsInitialized)
+                _configuration.Save(LogConfiguration.GetDefaultFilePath());
         }
 
         /// <summary>
@@ -1220,17 +1237,23 @@ namespace PF.Services.Logging
             {
                 lock (_lock)
                 {
-                    if (_service == null)
-                    {
-                        _service = new LogService(configuration ?? LogConfiguration.LoadOrDefault(LogConfiguration.GetDefaultFilePath()));
-                    }
-                    else if (configuration != null)
-                    {
+                    _service ??= Instance;
+                    if (configuration != null)
                         _service.Configure(configuration);
-                    }
                     return _service;
                 }
             }
+        }
+
+        /// <summary>
+        /// 初始化并返回进程级日志服务，不需要 DI 容器。
+        /// </summary>
+        public static ILogService Initialize(LogConfiguration configuration = null)
+        {
+            var service = Instance;
+            if (configuration != null)
+                service.Configure(configuration);
+            return service;
         }
         #endregion
     }

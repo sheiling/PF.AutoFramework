@@ -22,7 +22,7 @@ namespace PF.Services.Logging
             var logConfig = config ?? LogConfiguration.LoadOrDefault(LogConfiguration.GetDefaultFilePath());
             EnsureLogDirectories(logConfig);
 
-            var logService = new LogService(logConfig);
+            var logService = LogService.Initialize(logConfig);
             containerRegistry.RegisterInstance(logConfig);
             containerRegistry.RegisterInstance<ILogService>(logService);
             return containerRegistry;
